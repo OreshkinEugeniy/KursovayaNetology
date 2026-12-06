@@ -1,0 +1,5 @@
+- name: Бастион как маршрутизатор
+  hosts: bastion
+  become: true
+  roles:
+    - bastion-router

@@ -1,0 +1,17 @@
+- name: Render web_auth j2 file 
+  ansible.builtin.template:
+    src: web.yml.j2
+    dest: /etc/prometheus/web_auth.yml
+    owner: prometheus
+    group: prometheus
+    mode: 0644
+
+- name: Ensure prometheus service is started and enabled
+  become: true
+  ansible.builtin.systemd:
+    daemon_reload: true
+    name: prometheus
+    state: started
+    enabled: true
+  when:
+    - not ansible_check_mode

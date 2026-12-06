@@ -1,0 +1,5 @@
+- name: Установка и настройка kibana
+  hosts: kibana
+  become: true
+  roles:
+    - kibana

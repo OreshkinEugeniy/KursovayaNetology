@@ -1,0 +1,18 @@
+---
+# Используем список разрешённых источников из старой роли, если он задан.
+bastion_ssh_sources: "{{ ssh_allowed_sources | default([]) }}"
+
+bastion_external_iface: eth0
+
+bastion_subnets:
+  - cidr: 192.168.30.0/24
+    iface: eth0
+    internet: false
+
+  - cidr: 192.168.10.0/24
+    iface: eth0
+    internet: true
+
+  - cidr: 192.168.20.0/24
+    iface: eth0
+    internet: true

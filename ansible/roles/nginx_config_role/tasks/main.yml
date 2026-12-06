@@ -1,0 +1,58 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for nginx_config_role
+
+- name: Copy nginx conf file
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: 0644
+
+
+- name: Copy gardensline avaible-site conf file
+  ansible.builtin.template:
+    src: gardensline.j2
+    dest: /etc/nginx/sites-available/gardensline.ru
+    owner: root
+    group: root
+    mode: 0644
+
+
+- name: Symlink is exists
+  ansible.builtin.stat:
+    path: /etc/nginx/sites-enabled/gardensline.ru
+  register: file_check
+
+
+- name: Creating_symlink_to_site
+  ansible.builtin.shell: |
+    ln -s /etc/nginx/sites-available/gardensline.ru /etc/nginx/sites-enabled/gardensline.ru
+  when: not file_check.stat.exists
+  
+
+
+- name: Create a directory for index html to gardensline
+  ansible.builtin.file:
+    path: /var/www/gardensline.ru
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: 0750
+
+
+- name: Copy index html file
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /var/www/gardensline.ru/index.html
+    owner: www-data
+    group: www-data
+    mode: 0644
+
+
+- name: Restart nginx
+  ansible.builtin.service:
+    name: nginx.service
+    state: restarted
+

@@ -1,0 +1,5 @@
+- name: Установка и настройка elasticsearch
+  hosts: elasticsearch
+  become: true
+  roles:
+    - elasticsearch

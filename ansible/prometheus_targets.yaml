@@ -1,0 +1,17 @@
+---
+- name: Update Prometheus Node Exporter targets
+  hosts: prometheus
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Read targets from role defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/roles/prometheus/defaults/main.yml"
+        name: prometheus_role_defaults
+
+    - name: Update Node Exporter targets
+      ansible.builtin.copy:
+        dest: /etc/prometheus/file_sd/node.yml
+        content: "{{ prometheus_role_defaults.prometheus_targets.node | to_nice_yaml(indent=2) }}"
+        mode: preserve

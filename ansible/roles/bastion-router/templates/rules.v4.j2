@@ -1,0 +1,38 @@
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+
+-A INPUT -m conntrack --ctstate INVALID -j DROP
+-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -p icmp -j ACCEPT
+-A INPUT -p udp --sport 67 --dport 68 -j ACCEPT
+{% for source in (bastion_ssh_sources or ['0.0.0.0/0']) %}
+-A INPUT -s {{ source }} -p tcp --dport 22 -m conntrack --ctstate NEW -j ACCEPT
+{% endfor %}
+
+-A FORWARD -m conntrack --ctstate INVALID -j DROP
+-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+{% for source in bastion_subnets %}
+{% for destination in bastion_subnets if destination.cidr != source.cidr %}
+-A FORWARD -i {{ source.iface }} -s {{ source.cidr }} -d {{ destination.cidr }} -m conntrack --ctstate NEW -j ACCEPT
+{% endfor %}
+{% if source.internet %}
+-A FORWARD -i {{ source.iface }} -s {{ source.cidr }} -o {{ bastion_external_iface }} -m conntrack --ctstate NEW -j ACCEPT
+{% endif %}
+{% endfor %}
+COMMIT
+*nat
+:PREROUTING ACCEPT [0:0]
+:INPUT ACCEPT [0:0]
+:OUTPUT ACCEPT [0:0]
+:POSTROUTING ACCEPT [0:0]
+
+{% for subnet in bastion_subnets %}
+-A POSTROUTING -d {{ subnet.cidr }} -j RETURN
+{% endfor %}
+{% for subnet in bastion_subnets if subnet.internet %}
+-A POSTROUTING -s {{ subnet.cidr }} -o {{ bastion_external_iface }} -j MASQUERADE
+{% endfor %}
+COMMIT

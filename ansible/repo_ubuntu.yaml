@@ -1,0 +1,60 @@
+- name: Configure working RU mirror for Ubuntu 24.04
+  hosts: servers
+  become: true
+  vars:
+    mirror_candidates:
+      - https://mirror.yandex.ru/ubuntu/
+      - https://mirror.truenetwork.ru/ubuntu/
+      - https://mirror.docker.ru/ubuntu/
+
+  tasks:
+    - name: Probe mirrors
+      ansible.builtin.uri:
+        url: "{{ item }}dists/{{ ansible_distribution_release }}/Release"
+        status_code: 200
+        timeout: 5
+      loop: "{{ mirror_candidates }}"
+      register: mirror_checks
+      failed_when: false
+      changed_when: false
+
+    - name: Show probe results (what failed and why)
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ item.status | default(item.msg | default('no response')) }}"
+      loop: "{{ mirror_checks.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.status | default(0) != 200
+
+    - name: Pick first working mirror
+      ansible.builtin.set_fact:
+        chosen_mirror: >-
+          {{ (mirror_checks.results
+              | selectattr('status', 'defined')
+              | selectattr('status', 'equalto', 200)
+              | map(attribute='url') | list | first)
+            | regex_replace('dists/[^/]+/Release$', '') }}
+      when: >-
+        mirror_checks.results
+        | selectattr('status', 'defined')
+        | selectattr('status', 'equalto', 200) | list | length > 0
+
+    - name: Fail if no mirror is reachable
+      ansible.builtin.fail:
+        msg: >-
+          Ни одно зеркало не доступно с этого хоста.
+          Проверьте DNS и выход в интернет (у вас egress может идти через бастион).
+      when: chosen_mirror is not defined
+
+    - name: Write deb822 sources
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/ubuntu.sources
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: {{ chosen_mirror }}
+          Suites: {{ ansible_distribution_release }} {{ ansible_distribution_release }}-updates {{ ansible_distribution_release }}-backports {{ ansible_distribution_release }}-security
+          Components: main restricted universe multiverse
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+      when: chosen_mirror is defined
+

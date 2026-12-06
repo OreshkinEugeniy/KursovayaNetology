@@ -1,0 +1,41 @@
+---
+- name: Устанавливаем iptables и загрузчик сохранённых правил
+  ansible.builtin.apt:
+    name:
+      - iptables
+      - iptables-persistent
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Проверяем и сохраняем IPv4-правила
+  ansible.builtin.template:
+    src: rules.v4.j2
+    dest: /etc/iptables/rules.v4
+    owner: root
+    group: root
+    mode: "0640"
+    validate: "iptables-restore --test %s"
+
+- name: Загружаем правила на бастионе
+  ansible.builtin.command:
+    argv:
+      - iptables-restore
+      - --wait
+      - "5"
+      - /etc/iptables/rules.v4
+
+- name: Включаем пересылку IPv4-пакетов
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Включаем загрузку новых правил при старте
+  ansible.builtin.systemd_service:
+    name: netfilter-persistent
+    enabled: true

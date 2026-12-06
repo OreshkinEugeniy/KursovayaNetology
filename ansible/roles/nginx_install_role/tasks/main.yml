@@ -1,0 +1,11 @@
+#SPDX-License-Identifier: MIT-0
+---
+# tasks file for nginx_install_role
+  
+- name: Installation nginx  
+  ansible.builtin.package:
+    name: nginx
+    state: present
+    update_cache: yes
+  notify:
+    - Start_enable_nginx

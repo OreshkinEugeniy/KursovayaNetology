@@ -1,0 +1,26 @@
+.env
+key.json
+env.tf
+env
+.pem
+.crt
+
+
+# Скачанные провайдеры и модули
+.terraform/
+
+# Состояние инфраструктуры
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+
+# Файлы переменных с локальными значениями и секретами
+*.tfvars
+*.tfvars.json
+
+# Сохранённые планы
+*.tfplan
+
+# Логи аварий
+crash.log
+crash.*.log

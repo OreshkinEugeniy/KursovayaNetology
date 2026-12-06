@@ -1,0 +1,82 @@
+---
+- name: Устанавливаем пакеты для IPv4-файрвола
+  ansible.builtin.apt:
+    name:
+      - iptables
+      - iptables-persistent
+      - netfilter-persistent
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Формируем правила IPv4 для бастиона
+  ansible.builtin.set_fact:
+    bastion_ipv4_rules: |
+      *filter
+      :INPUT DROP [0:0]
+      :FORWARD DROP [0:0]
+      :OUTPUT ACCEPT [0:0]
+
+      -A INPUT -m conntrack --ctstate INVALID -j DROP
+      -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+      -A INPUT -i lo -j ACCEPT
+      {% for source in (ssh_allowed_sources | default(['0.0.0.0/0'], true)) %}
+      -A INPUT -i {{ bastion_external_iface }} -s {{ source }} -p tcp --dport 22 -m conntrack --ctstate NEW -j ACCEPT
+      {% endfor %}
+      -A INPUT -p icmp -j ACCEPT
+
+      -A FORWARD -m conntrack --ctstate INVALID -j DROP
+      -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+      {% for net in internal_nets %}
+      -A FORWARD -i {{ net.iface }} -s {{ net.subnet }} -m conntrack --ctstate NEW -j ACCEPT
+      {% endfor %}
+      COMMIT
+      *nat
+      :PREROUTING ACCEPT [0:0]
+      :INPUT ACCEPT [0:0]
+      :OUTPUT ACCEPT [0:0]
+      :POSTROUTING ACCEPT [0:0]
+
+      {% for net in internal_nets %}
+      -A POSTROUTING -s {{ net.subnet }} -o {{ bastion_external_iface }} -j MASQUERADE
+      {% endfor %}
+      COMMIT
+
+- name: Проверяем правила перед применением
+  ansible.builtin.command:
+    argv:
+      - iptables-restore
+      - --test
+    stdin: "{{ bastion_ipv4_rules }}"
+  changed_when: false
+
+- name: Применяем правила IPv4
+  ansible.builtin.command:
+    argv:
+      - iptables-restore
+      - --wait
+      - "5"
+    stdin: "{{ bastion_ipv4_rules }}"
+
+- name: Сохраняем правила IPv4 для загрузки при старте
+  ansible.builtin.copy:
+    content: "{{ bastion_ipv4_rules }}"
+    dest: /etc/iptables/rules.v4
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Включаем загрузку правил при старте
+  ansible.builtin.service:
+    name: netfilter-persistent
+    enabled: true
+
+- name: Включаем IPv4-маршрутизацию
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true

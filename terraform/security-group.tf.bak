@@ -1,0 +1,43 @@
+//
+// Create a new VPC Security Group.
+//
+resource "yandex_vpc_security_group" "sg1" {
+  name        = "sg1"
+  description = "группа для vm-1 и vm-2"
+  network_id  = yandex_vpc_network.network-vm-1.id
+
+  labels = {
+    my-label = "my-label-value"
+  }
+
+  ingress {
+    protocol       = "TCP"
+    description    = "rule1 description"
+    v4_cidr_blocks = ["192.168.10.0/24", "192.168.20.0/24"]
+    from_port      = 0
+    to_port        = 65535
+  }
+
+  egress {
+    protocol       = "ANY"
+    description    = "rule2 description"
+    v4_cidr_blocks = ["192.168.10.0/24", "192.168.20.0/24"]
+    from_port      = 0
+    to_port        = 65535
+  }
+
+  egress {
+    protocol       = "UDP"
+    description    = "rule3 description"
+    v4_cidr_blocks = ["192.168.10.0/24", "192.168.20.0/24"]
+    from_port      = 0
+    to_port        = 65535
+  }
+}
+
+/*
+// Auxiliary resources
+resource "yandex_vpc_network" "lab-net" {
+  name = "lab-network"
+}
+*/
